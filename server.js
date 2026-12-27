@@ -12,12 +12,7 @@ const db = new sqlite3.Database("./tracker.db");
 
 db.serialize(() => {
   db.run(
-    CREATE TABLE IF NOT EXISTS events (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      event_name TEXT,
-      page TEXT,
-      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-    )
+    "CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, event_name TEXT, page TEXT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP)"
   );
 });
 
@@ -26,15 +21,16 @@ app.get("/api/health", (req, res) => {
 });
 
 app.post("/api/event", (req, res) => {
-  const { event_name, page } = req.body;
+  const eventName = req.body.event_name;
+  const page = req.body.page || "";
 
-  if (!event_name) {
+  if (!eventName) {
     return res.status(400).json({ error: "Event name required" });
   }
 
   db.run(
     "INSERT INTO events (event_name, page) VALUES (?, ?)",
-    [event_name, page || ""],
+    [eventName, page],
     function (err) {
       if (err) {
         return res.status(500).json({ error: "Database error" });
@@ -61,5 +57,5 @@ app.get("/api/stats", (req, res) => {
 const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, () => {
-  console.log(Tracker running on port ${PORT});
+  console.log("Tracker running on port " + PORT);
 });
