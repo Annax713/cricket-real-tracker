@@ -1,116 +1,135 @@
-[27-12-2026 14:39] Dr. ANNA ™ Ads Agency: const express = require("express");
-const cors = require("cors");
-const sqlite3 = require("sqlite3").verbose();
-require("dotenv").config();
-
-const app = express();
-
-app.use(cors());
-app.use(express.json());
-
-const db = new sqlite3.Database("./tracker.db");
-
-db.serialize(() => {
-  db.run(
-    CREATE TABLE IF NOT EXISTS events (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      event_name TEXT,
-      page TEXT,
-      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-    )
-  );
-});
-
-app.get("/api/health", (req, res) => {
-  res.json({ status: "online" });
-});
-
-app.post("/api/event", (req, res) => {
-  const { event_name, page } = req.body;
-
-  if (!event_name) {
-    return res.status(400).json({ error: "Event name required" });
-  }
-
-  db.run(
-    "INSERT INTO events (event_name, page) VALUES (?, ?)",
-    [event_name, page || ""],
-    function (err) {
-      if (err) {
-        return res.status(500).json({ error: "Database error" });
-      }
-
-      res.json({ success: true, id: this.lastID });
-    }
-  );
-});
-
-app.get("/api/stats", (req, res) => {
-  db.all(
-    "SELECT event_name, COUNT(*) AS total FROM events GROUP BY event_name",
-    (err, rows) => {
-      if (err) {
-        return res.status(500).json({ error: "Database error" });
-      }
-
-      res.json({ stats: rows });
-    }
-  );
-});
-
-const PORT = process.env.PORT || 3000;
-
-app.listen(PORT, () => {
-  console.log(Tracker running on port ${PORT});
-});
-[27-12-2026 14:42] Dr. ANNA ™ Ads Agency: <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Cricket Real Tracker</title>
+
 <style>
-body{margin:0;background:#101827;color:white;font-family:Arial;padding:20px}
-h1{color:#35d6a0}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:15px}
-.card{background:#1e293b;padding:22px;border-radius:12px}
-.number{font-size:30px;font-weight:bold;margin-top:12px}
-small{color:#aab5c5}
-button{background:#35d6a0;border:0;padding:12px 20px;border-radius:7px;cursor:pointer}
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 20px;
+  background: #101827;
+  color: white;
+  font-family: Arial, sans-serif;
+}
+
+h1 { color: #35d6a0; }
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 15px;
+  margin-top: 25px;
+}
+
+.card {
+  background: #1e293b;
+  padding: 22px;
+  border-radius: 12px;
+}
+
+.number {
+  font-size: 30px;
+  font-weight: bold;
+  margin-top: 12px;
+}
+
+small { color: #aab5c5; }
+
+button {
+  background: #35d6a0;
+  border: 0;
+  padding: 12px 20px;
+  border-radius: 7px;
+  cursor: pointer;
+  font-weight: bold;
+}
 </style>
 </head>
+
 <body>
+
 <h1>Cricket Real Tracker</h1>
 <p>Website & Telegram Analytics Dashboard</p>
+
 <button onclick="loadStats()">Refresh Data</button>
+
 <div class="cards">
-<div class="card">Website Events<div class="number" id="events">—</div></div>
-<div class="card">Page Visits<div class="number" id="visits">—</div></div>
-<div class="card">Telegram Clicks<div class="number" id="clicks">—</div></div>
+
+  <div class="card">
+    Website Events
+    <div class="number" id="events">—</div>
+  </div>
+
+  <div class="card">
+    Page Visits
+    <div class="number" id="visits">—</div>
+  </div>
+
+  <div class="card">
+    Telegram Clicks
+    <div class="number" id="clicks">—</div>
+  </div>
+
 </div>
+
 <p id="status">Connecting to tracker...</p>
-<small>Only events received by the connected server are displayed.</small>
+
+<small>
+Only events received by the connected server are displayed.
+</small>
+
 <script>
-async function loadStats(){
-try{
-const r=await fetch('/api/stats');
-if(!r.ok) throw new Error();
-const d=await r.json();
-let total=0,visits=0,clicks=0;
-(d.stats||[]).forEach(x=>{
-total+=Number(x.total);
-if(x.event_name==='page_view') visits+=Number(x.total);
-if(x.event_name==='telegram_click') clicks+=Number(x.total);
-});
-document.getElementById('events').textContent=total;
-document.getElementById('visits').textContent=visits;
-document.getElementById('clicks').textContent=clicks;
-document.getElementById('status').textContent='Tracker connected';
-}catch(e){
-document.getElementById('status').textContent='Backend not connected yet';
+const API_URL = "https://cricket-real-tracker.onrender.com";
+
+async function loadStats() {
+  const status = document.getElementById("status");
+
+  try {
+    status.textContent = "Loading data...";
+
+    const response = await fetch(API_URL + "/api/stats");
+
+    if (!response.ok) {
+      throw new Error("Server error");
+    }
+
+    const data = await response.json();
+
+    let total = 0;
+    let visits = 0;
+    let clicks = 0;
+
+    (data.stats || []).forEach(item => {
+      const count = Number(item.total) || 0;
+
+      total += count;
+
+      if (item.event_name === "page_view") {
+        visits += count;
+      }
+
+      if (item.event_name === "telegram_click") {
+        clicks += count;
+      }
+    });
+
+    document.getElementById("events").textContent = total;
+    document.getElementById("visits").textContent = visits;
+    document.getElementById("clicks").textContent = clicks;
+
+    status.textContent = "Tracker connected successfully";
+
+  } catch (error) {
+    status.textContent = "Backend connection failed. Please retry.";
+  }
 }
-}
+
 loadStats();
 </script>
+
 </body>
 </html>
